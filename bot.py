@@ -62,7 +62,7 @@ CACHE_TTL = 60  # ثانية
 
 LANG_TEXTS = {
     "ar": {
-        "welcome": "🔥 مرحبًا بك في متجر Pixora للمنتجات الرقمية!\n\nاختر القسم أو المنتج الذي تريده:",
+        "welcome": "🔥 مرحبًا بك في متجر Pixora للمنتجات الرقمية!\n\nاختر القسم أو المنتج الذي تريده:\n\n⚠ لو أي صنف رصيده صفر، تواصل مع الدعم وسيتم توفيره لك يدوياً.",
         "search": "🔍 البحث عن منتج", "orders": "📜 مشترياتي",
         "deposit": "💳 شحن الرصيد / الدفع", "support": "🛠 الدعم الفني",
         "api": "🔑 خدمات API", "lang": "🌐 اللغة / Language",
@@ -70,7 +70,7 @@ LANG_TEXTS = {
         "sold_out": "نفذ"
     },
     "en": {
-        "welcome": "🔥 Welcome to Pixora Store Digital!\n\nChoose a category or product:",
+        "welcome": "🔥 Welcome to Pixora Store Digital!\n\nChoose a category or product:\n\n⚠ If any item is out of stock, contact support and we will provide it manually.",
         "search": "🔍 Search Product", "orders": "📜 My Orders",
         "deposit": "💳 Top up / Payment", "support": "🛠 Support",
         "api": "🔑 API Services", "lang": "🌐 Language",
@@ -78,7 +78,7 @@ LANG_TEXTS = {
         "sold_out": "Sold out"
     },
     "fr": {
-        "welcome": "🔥 Bienvenue sur Pixora Store Numérique !\n\nChoisissez une catégorie ou un produit :",
+        "welcome": "🔥 Bienvenue sur Pixora Store Numérique !\n\nChoisissez une catégorie ou un produit :\n\n⚠ Si un article est en rupture, contactez le support, nous le fournirons manuellement.",
         "search": "🔍 Rechercher", "orders": "📜 Mes Commandes",
         "deposit": "💳 Recharger / Paiement", "support": "🛠 Support",
         "api": "🔑 Services API", "lang": "🌐 Langue",
@@ -1333,10 +1333,15 @@ def build_product_card_markup(key, qty, info):
 
 def build_product_card_text(info, qty):
     total = round(info["price"] * qty, 2)
-    return (f"🏷 <b>{safe_html(info['name'])}</b>\n"
+    base = (f"🏷 <b>{safe_html(info['name'])}</b>\n"
             f"💰 سعر الوحدة: <b>${info['price']}</b> | التوفر: <b>{info['stock']}</b>\n"
             f"📦 الكمية: <b>{qty}</b> | الإجمالي: <b>${total}</b>\n\n"
             f"📝 <b>الوصف:</b>\n{safe_html(format_supplier_description(info['description']))}")
+    # لو رصيد الصنف صفر: رسالة التواصل مع الدعم للتوفير اليدوي
+    if int(info.get("stock", 0)) <= 0:
+        base += ("\n\n⚠ <b>المنتج غير متوفر حالياً.</b>\n"
+                 "يمكنك التواصل مع الدعم وسيتم توفيره لك يدوياً.")
+    return base
 
 def edit_product_card(chat_id, msg_id, key, info, qty, is_photo=True):
     text = build_product_card_text(info, qty)
@@ -1471,10 +1476,8 @@ if bot:
                 lang = "ar"
             USER_LANGUAGES[chat_id] = lang
             bot.answer_callback_query(call.id, "✅")
-            try:
-                bot.edit_message_text(LANG_TEXTS[lang]["welcome"], chat_id, msg_id, reply_markup=get_main_menu_markup(chat_id, is_admin))
-            except Exception:
-                send_home(chat_id)
+            # رسالة جديدة في الأسفل حتى تظهر مباشرة بدون نزول تحت - بدون حذف القديم
+            bot.send_message(chat_id, LANG_TEXTS[lang]["welcome"], reply_markup=get_main_menu_markup(chat_id, is_admin))
         elif data.startswith("setimg_"):
             if not is_admin:
                 return
@@ -1526,7 +1529,7 @@ if bot:
                 InlineKeyboardButton("🇫🇷 Français", callback_data="lang_fr"),
                 InlineKeyboardButton("🏠 القائمة الرئيسية", callback_data="main_menu")
             )
-            bot.edit_message_text("🌐 اختر اللغة:", chat_id, msg_id, reply_markup=markup)
+            bot.send_message(chat_id, "🌐 اختر اللغة:", reply_markup=markup)
         elif data == "show_apis":
             bot.answer_callback_query(call.id)
             markup = InlineKeyboardMarkup()
@@ -1534,7 +1537,7 @@ if bot:
                 if "api" in info["name"].lower() and info["stock"] > 0:
                     markup.add(InlineKeyboardButton(f"✅ {info['name']} · ${info['price']}", callback_data="buy_" + key))
             markup.add(InlineKeyboardButton("🏠 القائمة الرئيسية", callback_data="main_menu"))
-            bot.edit_message_text("🔑 <b>خدمات API المتاحة:</b>", chat_id, msg_id, reply_markup=markup, parse_mode="HTML")
+            bot.send_message(chat_id, "🔑 <b>خدمات API المتاحة:</b>", reply_markup=markup, parse_mode="HTML")
         elif data == "admin_images" and is_admin:
             bot.answer_callback_query(call.id)
             mk = InlineKeyboardMarkup()
@@ -1548,7 +1551,7 @@ if bot:
             return
         elif data == "admin_panel" and is_admin:
             bot.answer_callback_query(call.id)
-            bot.edit_message_text("🛠 <b>لوحة تحكم الإدارة:</b>", chat_id, msg_id, reply_markup=get_admin_markup(), parse_mode="HTML")
+            bot.send_message(chat_id, "🛠 <b>لوحة تحكم الإدارة:</b>", reply_markup=get_admin_markup(), parse_mode="HTML")
         elif data in ("adm_balance", "adm_deposits", "adm_transactions") and is_admin:
             bot.answer_callback_query(call.id)
             if data == "adm_balance":
@@ -1569,7 +1572,7 @@ if bot:
         elif data == "payment_methods":
             bot.answer_callback_query(call.id)
             pay_info = f"💳 <b>شحن الرصيد / الدفع:</b>\n\n- Binance ID: <code>{safe_html(BINANCE_ID)}</code>"
-            bot.edit_message_text(pay_info, chat_id, msg_id, reply_markup=InlineKeyboardMarkup().add(InlineKeyboardButton("🏠 القائمة الرئيسية", callback_data="main_menu")), parse_mode="HTML")
+            bot.send_message(chat_id, pay_info, reply_markup=InlineKeyboardMarkup().add(InlineKeyboardButton("🏠 القائمة الرئيسية", callback_data="main_menu")), parse_mode="HTML")
         elif data.startswith("sold_out_"):
             # رسائل قديمة كان زرها sold_out_ : لا نعرض رسالة منع، نفتح بطاقة المنتج بالوصف والسعر وزر التنبيه
             bot.answer_callback_query(call.id)
@@ -1580,6 +1583,7 @@ if bot:
                 return
             if info["stock"] <= 0:
                 markup_sold = InlineKeyboardMarkup().add(InlineKeyboardButton("🔔 تنبيه عند التوفر", callback_data="notify_" + key))
+                markup_sold.add(InlineKeyboardButton("💬 التواصل مع الدعم - توفير يدوي", url=SUPPORT_WHATSAPP))
                 markup_sold.add(InlineKeyboardButton("🔙 عودة", callback_data="main_menu"))
                 send_product_card(chat_id, info, markup_sold)
                 return
@@ -1596,6 +1600,7 @@ if bot:
             if info["stock"] <= 0:
                 # المنتج خلصان: ابعت صفحته كاملة + زرار "نبسني لما يرجع" تحت الوصف
                 markup_sold = InlineKeyboardMarkup().add(InlineKeyboardButton("🔔 تنبيه عند التوفر", callback_data="notify_" + key))
+                markup_sold.add(InlineKeyboardButton("💬 التواصل مع الدعم - توفير يدوي", url=SUPPORT_WHATSAPP))
                 markup_sold.add(InlineKeyboardButton("🔙 عودة", callback_data="main_menu"))
                 send_product_card(chat_id, info, markup_sold)
                 return
@@ -1685,22 +1690,15 @@ if bot:
                 body = "📜 لا توجد طلبات."
             else:
                 body = "📜 سجل مشترياتي:\n" + "\n".join(f"📦 {safe_html(o.get('product', 'منتج'))}\n🔑 <code>{safe_html(o.get('item', ''))}</code>" for o in orders[-30:])
-            bot.edit_message_text(body, chat_id, msg_id, reply_markup=InlineKeyboardMarkup().add(InlineKeyboardButton("🏠 القائمة الرئيسية", callback_data="main_menu")), parse_mode="HTML")
+            bot.send_message(chat_id, body, reply_markup=InlineKeyboardMarkup().add(InlineKeyboardButton("🏠 القائمة الرئيسية", callback_data="main_menu")), parse_mode="HTML")
 
         elif data == "wallet_home":
             bot.answer_callback_query(call.id)
             bal = get_wallet_balance(chat_id)
             _txt = f"💰 <b>محفظتي</b>\n\nرصيدك الحالي: <b>${bal}</b>\n\n- اشحن محفظتك مرة واحدة واشترِ منها مباشرة\n- كل شحن بقيمة 25$ تحصل على 1$ هدية\n- إذا حدثت مشكلة في التسليم، يعود المبلغ إلى محفظتك"
             # عدّل نفس الرسالة لو فيها نص، لو فيها صورة امسح وابعت - المهم متتراكمش رسايل
-            try:
-                if call.message and call.message.photo:
-                    try: bot.delete_message(chat_id, msg_id)
-                    except Exception: pass
-                    bot.send_message(chat_id, _txt, reply_markup=get_wallet_markup(), parse_mode="HTML")
-                else:
-                    bot.edit_message_text(_txt, chat_id, msg_id, reply_markup=get_wallet_markup(), parse_mode="HTML")
-            except Exception:
-                bot.send_message(chat_id, _txt, reply_markup=get_wallet_markup(), parse_mode="HTML")
+            # رسالة جديدة في الأسفل - بدون حذف القديم وبدون تعديل رسالة قديمة
+            bot.send_message(chat_id, _txt, reply_markup=get_wallet_markup(), parse_mode="HTML")
             return
         elif data == "wallet_history":
             bot.answer_callback_query(call.id)
@@ -1729,8 +1727,6 @@ if bot:
             bonus = wallet_cashback_for(amt)
             extra = f"\n🎁 ستحصل على <b>${bonus} هدية</b> - إجمالي الرصيد الذي سيدخل محفظتك: <b>${round(amt+bonus,2)}</b>" if bonus else ""
             pay_msg = f"💳 <b>شحن المحفظة</b>\n\nالمبلغ: <b>${amt}</b>{extra}\n\nحول المبلغ إلى معرّف Binance: <code>{safe_html(BINANCE_ID)}</code>\n\nثم أرسل رقم العملية (Order ID) سنا."
-            try: bot.delete_message(chat_id, msg_id)
-            except Exception: pass
             bot.send_message(chat_id, pay_msg, reply_markup=InlineKeyboardMarkup().add(InlineKeyboardButton("🏠 القائمة الرئيسية", callback_data="main_menu")), parse_mode="HTML")
             return
         elif data.startswith("pay_wallet_"):
