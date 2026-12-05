@@ -47,6 +47,7 @@ USED_TX_FILE = os.environ.get("USED_TX_FILE", "used_transactions.json")
 bot = telebot.TeleBot(BOT_TOKEN, threaded=False) if BOT_TOKEN else None
 
 USER_SELECTED_PRODUCT = {}
+USER_SELECTED_INFO = {}  # chat_id -> نسخة كاملة من المنتج المختار حتى لو اختفى من قائمة المورّد
 USER_WAITING_FOR_SEARCH = {}
 USER_QTY = {}
 ADMIN_WAITING_IMAGE = {}  # chat_id -> fam اللي مستني صورته
@@ -1382,6 +1383,17 @@ def send_product_card(chat_id, info, markup, reply_to_msg_id=None):
     bot.send_message(chat_id, msg, reply_markup=markup, parse_mode="HTML")
     return False
 
+
+def _get_product_for_pay(products, key, chat_id):
+    """يرجع المنتج من القائمة الجديدة، وإذا لم يوجد يرجع النسخة المحفوظة وقت الضغط على شراء."""
+    info = products.get(key)
+    if info:
+        return info
+    saved = USER_SELECTED_INFO.get(chat_id)
+    if saved and str(saved.get("id", "")) == str(key):
+        return saved
+    return None
+
 if bot:
     try:
         bot.set_my_commands([
@@ -1610,6 +1622,7 @@ if bot:
                 notify_admin(f"⚠ محاولة شراء منتج سعره صفر: {safe_html(info['name'])} (ID: {safe_html(key)})")
                 return
             USER_SELECTED_PRODUCT[chat_id] = key
+            USER_SELECTED_INFO[chat_id] = dict(info)
             USER_QTY[chat_id] = 1
             markup, _ = build_product_card_markup(key, 1, info)
             send_product_card(chat_id, info, markup)
@@ -1649,7 +1662,7 @@ if bot:
             return
         elif data.startswith("pay_"):
             key = data[4:]
-            info = products.get(key)
+            info = _get_product_for_pay(products, key, chat_id)
             bot.answer_callback_query(call.id)
             if not info:
                 bot.send_message(chat_id, "تعذر تحديد المنتج.")
@@ -1730,7 +1743,7 @@ if bot:
             bot.send_message(chat_id, pay_msg, reply_markup=InlineKeyboardMarkup().add(InlineKeyboardButton("🏠 القائمة الرئيسية", callback_data="main_menu")), parse_mode="HTML")
             return
         elif data.startswith("pay_wallet_"):
-            k = data[len("pay_wallet_"):]; info = products.get(k); bot.answer_callback_query(call.id)
+            k = data[len("pay_wallet_"):]; info = _get_product_for_pay(products, k, chat_id); bot.answer_callback_query(call.id)
             if not info: bot.send_message(chat_id, "تعذر تحديد المنتج."); return
             qty = int(USER_QTY.get(chat_id, 1))
             if qty < 1: qty = 1
@@ -1838,7 +1851,7 @@ if bot:
         try:
             product_key = USER_SELECTED_PRODUCT.get(chat_id)
             products = fetch_supplier_products()
-            info = products.get(product_key)
+            info = _get_product_for_pay(products, product_key, chat_id)
             if not info:
                 bot.send_message(chat_id, "تعذّر العثور على المنتج. تواصل مع الدعم قبل إعادة الدفع.")
                 return
