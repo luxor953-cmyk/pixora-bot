@@ -1660,7 +1660,7 @@ if bot:
             except Exception as e:
                 print("QTY EDIT ERROR", repr(e))
             return
-        elif data.startswith("pay_"):
+        elif data.startswith("pay_") and not data.startswith("pay_wallet_"):
             key = data[4:]
             info = _get_product_for_pay(products, key, chat_id)
             bot.answer_callback_query(call.id)
