@@ -168,7 +168,7 @@ def get_family_image_bytes(family):
         return None
 
 # صور يدوية لمنتجات معينة - الأقوى
-# لو تريد صورة خاصة لمنتج معين، حط اإلى ID الخاص به هنا واللينك
+# لو تريد صورة خاصة لمنتج معين، حط اإلى ID الخاص بـه هنا واللينك
 # مثال: "123": "https://i.postimg.cc/xxxx/product.jpg"
 # تعرف اإلى ID منين؟ من لوحة الأدمن -> فحص الرصيد أو من Logs
 PRODUCT_IMAGES = {
@@ -352,7 +352,7 @@ def check_and_notify_changes():
                         bot.send_message(chat_id, f"🔔 <b>المنتج متوفر الآن</b>\n\n🏷 {safe_html(info['name'])}\n🟢 الكمية: <b>{info['stock']}</b> | 💰 السعر: <b>${info['price']}</b>\n\n", reply_markup=markup, parse_mode="HTML")
                     except Exception as e:
                         print(f"NOTIFY RESTOCK ERROR to {chat_id}:", repr(e))
-                # امسح الطلبات بعد تنبيههم
+                # امسح الطلبات بعد ما نبهناهم
                 notify_reqs.pop(str(key), None)
                 save_notify_requests(notify_reqs)
     snap = {k: {"name": v["name"], "price": v["price"], "stock": v["stock"]} for k, v in products.items()}
